@@ -154,3 +154,15 @@ class NotApplicableTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SpreadTests(unittest.TestCase):
+    def test_close_labels_are_pushed_apart_in_order(self):
+        tops = dg.spread([700, 744, 300], min_gap=76)
+        self.assertEqual(tops[2], 300)
+        self.assertGreaterEqual(tops[1] - tops[0], 75)
+        self.assertLess(tops[0], 700)
+        self.assertGreater(tops[1], 744)
+
+    def test_far_labels_stay_put(self):
+        self.assertEqual(dg.spread([100, 300, 500]), [100, 300, 500])

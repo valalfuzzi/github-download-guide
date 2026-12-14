@@ -20,7 +20,7 @@ Necesitas Python 3.9 o más nuevo y Node.js.
    pip install -r requirements.txt
    npm install -g firecrawl-cli
    ```
-3. Copia `.env.example` en un archivo nuevo llamado `.env` y pega tu llave de [Firecrawl](https://www.firecrawl.dev) después de `FIRECRAWL_API_KEY=`.
+3. Conecta [Firecrawl](https://www.firecrawl.dev) una vez con `firecrawl login`. O copia `.env.example` en un archivo nuevo llamado `.env` y pega tu llave después de `FIRECRAWL_API_KEY=`.
 
 **Sabrás que funcionó cuando** `python download_guide.py --demo --lang es` cree tres imágenes en `out/demo/`. La demo usa una página de mentira, así que no necesita llave.
 
@@ -49,7 +49,7 @@ Para usar tus propios colores, cambia `PALETTE` al principio de `download_guide.
 
 *Hecha con `--demo` sobre una página de mentira. La app y los nombres de archivo son inventados.*
 
-**Es seguro porque** solo lee páginas públicas de GitHub y guarda imágenes en la carpeta `out/` de tu computadora. No inicia sesión en ningún lado, no publica nada y no toca tus archivos. Tu llave de Firecrawl se queda en `.env`. Cada repo gasta dos consultas de Firecrawl, y un segundo idioma reutiliza las mismas.
+**Es seguro porque** solo lee páginas públicas de GitHub y guarda imágenes en la carpeta `out/` de tu computadora. No inicia sesión en ningún lado, no publica nada y no toca tus archivos. Tu llave de Firecrawl se queda en el login de Firecrawl o en `.env`, nunca en el código. Cada repo gasta dos consultas de Firecrawl, y un segundo idioma reutiliza las mismas.
 
 <details>
 <summary>Detalles técnicos</summary>
