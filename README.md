@@ -1,5 +1,7 @@
 [Español](README.es.md) · **English**
 
+![github-download-guide](assets/banner-en.png)
+
 # GitHub Download Guide
 
 Turns a GitHub repo that ships a desktop app into marked-up screenshots that show a beginner exactly which file to download.

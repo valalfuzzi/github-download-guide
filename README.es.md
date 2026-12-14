@@ -1,5 +1,7 @@
 **Español** · [English](README.md)
 
+![github-download-guide](assets/banner.png)
+
 # Guía de descarga para GitHub
 
 Convierte un repo de GitHub que trae una app de escritorio en capturas marcadas que le muestran a cualquier principiante qué archivo descargar.
