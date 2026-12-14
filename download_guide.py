@@ -199,9 +199,6 @@ def capture(url: str, script: str, full_page: bool, cache: Path, name: str,
     png, pos_file = cache / f"{name}.png", cache / f"{name}.json"
     if png.exists() and pos_file.exists() and not fresh:
         return Image.open(png).convert("RGB"), json.loads(pos_file.read_text(encoding="utf-8"))
-    if not os.environ.get("FIRECRAWL_API_KEY"):
-        raise RuntimeError("FIRECRAWL_API_KEY is missing. Copy .env.example to .env and paste "
-                           "your key from firecrawl.dev (or try --demo, which needs no key).")
     if not shutil.which("firecrawl"):
         raise RuntimeError("The Firecrawl CLI isn't installed. Run: npm install -g firecrawl-cli")
     cache.mkdir(parents=True, exist_ok=True)
@@ -213,8 +210,11 @@ def capture(url: str, script: str, full_page: bool, cache: Path, name: str,
     run = subprocess.run(["firecrawl", "scrape", url, "--actions-file", str(actions_file),
                           "--json", "-o", str(out)], capture_output=True, text=True)
     if run.returncode != 0 or not out.exists():
+        hint = ("" if os.environ.get("FIRECRAWL_API_KEY") else
+                " If you haven't connected Firecrawl yet, run `firecrawl login` once, or put your "
+                "key in .env (or try --demo, which needs no key).")
         raise RuntimeError(f"Firecrawl couldn't open {url}: "
-                           f"{(run.stderr or run.stdout).strip()[-300:]}")
+                           f"{(run.stderr or run.stdout).strip()[-300:]}{hint}")
     data = json.loads(out.read_text(encoding="utf-8"))
     positions = json.loads(data["actions"]["javascriptReturns"][0]["value"])
     urllib.request.urlretrieve(data["actions"]["screenshots"][0], png)
@@ -274,6 +274,33 @@ def draw_repo_page(img, pos, labels):
     return im
 
 
+def spread(ys: list, min_gap: float = 76) -> list:
+    """Move label tops apart so none overlap, keeping their order and staying
+    as close as possible to where each one wants to be."""
+    order = sorted(range(len(ys)), key=lambda i: ys[i])
+    out = [float(y) for y in ys]
+    for _ in range(50):
+        moved = False
+        for a, b in zip(order, order[1:]):
+            gap = out[b] - out[a]
+            if gap < min_gap:
+                push = (min_gap - gap) / 2
+                out[a] -= push
+                out[b] += push
+                moved = True
+        if not moved:
+            break
+    return [int(round(y)) for y in out]
+
+
+def elbow_arrow(d, x_label, x_tip, y_label, y_row, color=None, width=8):
+    """Arrow that points at a row even when its label had to move up or down."""
+    color = color or PALETTE["ink"]
+    knee = x_tip + 55
+    d.line([x_label, y_label, knee, y_row], fill=color, width=width)
+    left_arrow(d, knee, x_tip, y_row, color=color, width=width)
+
+
 def _veil(img, boxes, alpha=175):
     base = img.convert("RGBA")
     veil = Image.new("RGBA", base.size, (0, 0, 0, 0))
@@ -297,21 +324,21 @@ def draw_release_page(img, rows, picked, labels):
     im = Image.new("RGB", (width, base.height), (255, 255, 255))
     im.paste(base, (0, 0))
     d = ImageDraw.Draw(im)
+    tags = []  # (wanted top, text, background, row y the arrow points at or None, arrow color)
     for r in rows:
         cy = int(r["y"] + r["h"] / 2)
         if r["name"] in keep:
             d.rectangle([r["x"] - 6, r["y"] - 2, r["x"] + r["w"] + 6, r["y"] + r["h"] + 2],
                         outline=PALETTE["yes"], width=8)
-            left_arrow(d, label_x - 8, right + 12, cy)
-            tag(d, label_x, cy - 32, labels[keep[r["name"]]], PALETTE["yes_bg"])
+            tags.append((cy - 32, labels[keep[r["name"]]], PALETTE["yes_bg"], cy, None))
         else:
             d.line([r["x"] + 30, cy, r["x"] + r["w"] * 0.33, cy], fill=PALETTE["no"], width=5)
     src = [r for r in rows if r["name"] in source]
     if src:
         top, bot = src[0]["y"], src[-1]["y"] + src[-1]["h"]
         d.rectangle([src[0]["x"] - 6, top - 4, right + 6, bot + 4], outline=PALETTE["no"], width=8)
-        left_arrow(d, label_x - 8, right + 12, int((top + bot) / 2), color=PALETTE["no"])
-        tag(d, label_x, int((top + bot) / 2) - 32, labels["source"], PALETTE["no_bg"])
+        mid = int((top + bot) / 2)
+        tags.append((mid - 32, labels["source"], PALETTE["no_bg"], mid, PALETTE["no"]))
     runs = [run for run in struck_runs(rows, set(keep) | source) if run[1] - run[0] >= 2]
     if runs:
         lo, hi = runs[0]
@@ -319,7 +346,12 @@ def draw_release_page(img, rows, picked, labels):
         bx = right + 40
         for seg in ([bx, top, bx, bot], [bx - 25, top, bx, top], [bx - 25, bot, bx, bot]):
             d.line(seg, fill=PALETTE["no"], width=8)
-        tag(d, label_x, int((top + bot) / 2) - 32, labels["others"], PALETTE["no_bg"])
+        tags.append((int((top + bot) / 2) - 32, labels["others"], PALETTE["no_bg"], None, None))
+    tops = spread([t[0] for t in tags])
+    for y, (_, text, bg, row_y, color) in zip(tops, tags):
+        if row_y is not None:
+            elbow_arrow(d, label_x - 8, right + 12, y + 32, row_y, color=color)
+        tag(d, label_x, y, text, bg)
     return im
 
 
